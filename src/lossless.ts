@@ -6,13 +6,13 @@
 // comes. Without a wrapper, or for a song it can't play, the song plays as
 // AAC.
 
-import { hasWrapper, helperBase, helperMissing, warmHelper } from "./amhelper.ts";
+import { hasCard, hasWrapper, helperBase, helperMissing, warmHelper } from "./amhelper.ts";
 import { catalog, first, query } from "./api.ts";
 import { soundCheck, type Loudness } from "./soundcheck.ts";
 import type { Attributes } from "./types/apple.ts";
 import type { Stream } from "./types/music.ts";
 
-export { hasWrapper };
+export { hasCard, hasWrapper };
 
 interface Quality {
   sampleRate: number;
@@ -245,7 +245,7 @@ function remember(id: string, q: Known | null): void {
 
 /** Starts amhelper ahead of the first song, if it's going to be wanted. */
 export function warmLossless(): void {
-  if (hasWrapper()) warmHelper();
+  if (hasWrapper() || hasCard()) warmHelper();
 }
 
 // A wrapper on Cloudflare sleeps after five idle minutes, and the song that
@@ -270,7 +270,8 @@ export function wakeWrapper(): void {
  * amhelper for this platform, no ALAC of it, or the wrapper failing.
  */
 export async function losslessStream(id: string): Promise<Stream | null> {
-  if (!hasWrapper() || helperMissing()) return null;
+  // 卡密与 wrapper 都给 ALAC 的清单和密钥，只是来源不同。
+  if ((!hasWrapper() && !hasCard()) || helperMissing()) return null;
   let q: Known | null;
   try {
     q = await prepare(id);

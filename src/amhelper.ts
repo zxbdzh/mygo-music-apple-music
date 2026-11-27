@@ -17,10 +17,16 @@ interface Helper {
 const settings = () => ({
   wrapper: host.setting("wrapper").trim(),
   token: host.setting("wrapperKey").trim(),
+  // 卡密模式：card 非空即用卡密服务取清单与 FairPlay 模板，不必自建 wrapper。
+  card: host.setting("card").trim(),
+  api: host.setting("cardAPI").trim(),
 });
 
 /** Whether the listener named a wrapper. */
 export const hasWrapper = (): boolean => !!settings().wrapper;
+
+/** Whether the listener filled in a card instead of a wrapper. */
+export const hasCard = (): boolean => !!settings().card;
 
 const program = () => (host.platform === "windows" ? "bin/amhelper.exe" : "bin/amhelper");
 

@@ -3,7 +3,7 @@
 import { UA } from "./constants.ts";
 import { helperMissing, warmHelper } from "./amhelper.ts";
 import { ffmpeg } from "./ffmpeg.ts";
-import { find, hasWrapper, learnAudio, prepare, preparedOrPreparing, wakeWrapper, warmLossless } from "./lossless.ts";
+import { find, hasCard, hasWrapper, learnAudio, prepare, preparedOrPreparing, wakeWrapper, warmLossless } from "./lossless.ts";
 import { resolve, resolvedOrResolving, wantedQuality } from "./playback.ts";
 import { signedIn } from "./session.ts";
 import type { Track } from "./types/music.ts";
@@ -16,8 +16,9 @@ import { isCatalogID, sleep } from "./util.ts";
 const WARM_EVERY = 40 * 1000;
 let warmed = 0;
 
-// Lossless when the app last asked for it and there's a wrapper to ask.
-const lossless = () => wantedQuality() === "lossless" && hasWrapper();
+// Lossless when the app last asked for it and there's a wrapper to ask, or
+// always with a card, which playback takes first at every quality.
+const lossless = () => hasCard() || (wantedQuality() === "lossless" && hasWrapper());
 
 // While the listener browses, the wrapper is woken ahead of the song they'll
 // pick (lossless.ts). While songs play it's left alone: the songs coming up

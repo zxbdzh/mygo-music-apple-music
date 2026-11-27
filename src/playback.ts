@@ -6,7 +6,7 @@ import { helperBase, helperMissing } from "./amhelper.ts";
 import { request } from "./api.ts";
 import { LICENSE, PLAYBACK, UA, WIDEVINE_SYSTEM } from "./constants.ts";
 import { ffmpeg } from "./ffmpeg.ts";
-import { losslessStream } from "./lossless.ts";
+import { hasCard, losslessStream } from "./lossless.ts";
 import { soundCheck, type Loudness } from "./soundcheck.ts";
 import { needAccount } from "./session.ts";
 import type { LicenseBody, WebPlaybackBody } from "./types/apple.ts";
@@ -330,7 +330,9 @@ export async function stream({ id, quality }: { id: string; quality?: string }):
   if (isLibrarySong(id)) return uploadStream(id);
   if (!isCatalogID(id)) throw fail("unavailable", t("Apple Music won't play this song"));
   if ((quality ?? "") !== wantedQuality()) host.storage.set("quality", (wanted = quality ?? ""));
-  if (quality === "lossless") {
+  // 卡密模式下不管音质设置都先走 ALAC：卡密的清单里有全部变体，且这样不必
+  // 登录 Apple 账户（AAC 路径要 media-user-token 和 Widevine 许可）。
+  if (quality === "lossless" || hasCard()) {
     const lossless = await losslessStream(id);
     if (lossless) return lossless;
   }

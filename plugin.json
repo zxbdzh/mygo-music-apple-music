@@ -12,7 +12,8 @@
       "play.music.apple.com",
       "play.itunes.apple.com",
       "*.itunes.apple.com",
-      "*.mzstatic.com"
+      "*.mzstatic.com",
+      "source.shiqianjiang.cn"
     ],
     "process": ["ffmpeg", "/opt/homebrew/bin/ffmpeg", "/usr/local/bin/ffmpeg", "bin/amhelper", "bin/amhelper.exe"]
   },
@@ -22,6 +23,17 @@
       "label": "Media User Token",
       "help": "For an Apple Account that signs in with a passkey or security key, which the sign-in window can't use: sign in at music.apple.com in your browser, and paste the value of its media-user-token cookie here. Empty it to sign out, or to sign in with the window again.",
       "link": "https://github.com/LYJW131/mygo-music-apple-music#media-user-token"
+    },
+    {
+      "key": "card",
+      "label": "Card Key",
+      "type": "password",
+      "help": "卡密：填了就用卡密服务取播放清单与 FairPlay 密钥，不需要 wrapper，也不必登录 Apple 账户。播放器音质选无损时按卡密返回的规格播放；清空即停用卡密。"
+    },
+    {
+      "key": "cardAPI",
+      "label": "Card API",
+      "help": "卡密服务地址，留空用 https://source.shiqianjiang.cn。"
     },
     {
       "key": "wrapper",
