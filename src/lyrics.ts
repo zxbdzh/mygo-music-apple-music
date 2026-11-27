@@ -2,20 +2,51 @@
 // translation into the listener's language when there is one.
 
 import { catalog } from "./api.ts";
+import { hasCard } from "./amhelper.ts";
 import { signedIn } from "./session.ts";
 import type { LyricLine, LyricWord, Lyrics } from "./types/music.ts";
 import { isCatalogID } from "./util.ts";
 
 const lyricsLanguage = (): string => (host.language() === "zh-CN" ? "zh-Hans-CN" : "en-US");
 
+/**
+ * 卡密服务的逐字歌词：同一份 Apple TTML，不必登录。卡密无效时返回 null，
+ * 由调用方当作没有歌词。
+ */
+async function cardLyrics(id: string): Promise<string | null> {
+  const card = host.setting("card").trim();
+  if (!card) return null;
+  const api = host.setting("cardAPI").trim() || "https://source.shiqianjiang.cn";
+  try {
+    const res = await fetch(`${api.replace(/\/+$/, "")}/api/music/lyric`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "X-API-Key": card },
+      body: JSON.stringify({ source: "am", musicId: id }),
+    });
+    if (!res.ok) return null;
+    const body = (await res.json()) as { code?: number; data?: { lyric?: string } };
+    return body.code === 200 ? (body.data?.lyric ?? null) : null;
+  } catch {
+    return null;
+  }
+}
+
 export async function lyrics({ id }: { id: string }): Promise<Lyrics | null> {
-  if (!isCatalogID(id) || !signedIn()) return null;
+  if (!isCatalogID(id)) return null;
   const language = lyricsLanguage();
-  const params = { "l[lyrics]": language, extend: "ttmlLocalizations", "l[script]": "en-Latn" };
-  for (const kind of ["syllable-lyrics", "lyrics"]) {
-    const body = await catalog(`/songs/${id}/${kind}`, params).catch(() => null);
-    const a = body?.data?.[0]?.attributes;
-    const ttml = a?.ttmlLocalizations || a?.ttml;
+  // 登录时用 Apple 自己的逐字歌词接口。
+  if (signedIn()) {
+    const params = { "l[lyrics]": language, extend: "ttmlLocalizations", "l[script]": "en-Latn" };
+    for (const kind of ["syllable-lyrics", "lyrics"]) {
+      const body = await catalog(`/songs/${id}/${kind}`, params).catch(() => null);
+      const a = body?.data?.[0]?.attributes;
+      const ttml = a?.ttmlLocalizations || a?.ttml;
+      if (ttml) return parseTTML(ttml, language.split("-")[0]);
+    }
+  }
+  // 没登录但有卡密：卡密服务返回同一份 TTML，逐字时间也一样。
+  if (hasCard()) {
+    const ttml = await cardLyrics(id);
     if (ttml) return parseTTML(ttml, language.split("-")[0]);
   }
   return null;
