@@ -60,6 +60,9 @@ import (
 type config struct {
 	Wrapper string `json:"wrapper"`
 	Token   string `json:"token"`
+	// Card 非空时用卡密服务替代自建 wrapper：填卡密即可，API 留空用默认地址。
+	Card    string `json:"card"`
+	API     string `json:"api"`
 	Cache   string `json:"cache"`   // a folder to keep keys and songs in; "" for none
 	Covers  string `json:"covers"`  // a folder to keep playlist covers in; "" for none
 	Uploads string `json:"uploads"` // a folder to keep uploaded songs in; "" for none
@@ -78,9 +81,15 @@ func main() {
 		log.Fatalf("config: %v", err)
 	}
 	st := &store{dir: cfg.Cache}
-	// Without a wrapper there's AAC and covers, and no ALAC.
+	// Without a wrapper there's AAC and covers, and no ALAC. 卡密模式提供与
+	// wrapper 相同的 ALAC 清单与密钥模板，因此同样能走 ALAC 路径。
 	var w *wrapper
-	if strings.TrimSpace(cfg.Wrapper) != "" {
+	switch {
+	case strings.TrimSpace(cfg.Card) != "":
+		if w, err = newCardWrapper(cfg.Card, cfg.API, st); err != nil {
+			log.Fatal(err)
+		}
+	case strings.TrimSpace(cfg.Wrapper) != "":
 		if w, err = newWrapper(cfg.Wrapper, cfg.Token, st); err != nil {
 			log.Fatal(err)
 		}

@@ -98,6 +98,10 @@ type tokenReply struct {
 
 // accountToken asks the wrapper for the media-user-token of the account named.
 func (w *wrapper) accountToken(ctx context.Context, named string) (tokenReply, error) {
+	// 卡密服务没有账户列表：登录态由插件自己管，不经过这里。
+	if w.card != "" {
+		return tokenReply{}, fmt.Errorf("%w: the card service holds no accounts", errAccount)
+	}
 	accounts, err := w.accounts(ctx)
 	if err != nil {
 		return tokenReply{}, err
