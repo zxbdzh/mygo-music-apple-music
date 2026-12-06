@@ -137,6 +137,8 @@ const apple: [RegExp, (u: URL) => unknown][] = [
     /^\/v1\/catalog\/us\/songs$/,
     (u) => ({ data: (u.searchParams.get("ids") ?? "").split(",").filter(Boolean).map(song) }),
   ],
+  [/^\/v1\/catalog\/us\/songs\/(\d+)\/artists$/, (u) => ({ data: u.pathname.includes("/555/") ? [] : [{ id: "600", type: "artists" }] })],
+  [/^\/v1\/catalog\/us\/artists\/600$/, () => ({ data: [{ id: "600", type: "artists", views: { "top-songs": { data: songs(2000, 3) } } }] })],
   [/^\/v1\/catalog\/us\/songs\/(\d+)$/, (u) => ({ data: [song(u.pathname.split("/").pop()!)] })],
   [/^\/v1\/me\/ratings\/songs$/, () => ({ data: [] })],
 ];
@@ -206,4 +208,14 @@ test("lyrics during playback keep the wrapper asleep while browsing", async () =
   await api.home({});
   await settle();
   assert.equal(rpcCalls.filter((c) => c.method === "wake").length, 0);
+});
+
+// 同歌手热门：取种子歌第一歌手的 top songs，并去掉种子；取不到歌手时返回空。
+test("similar returns the seed artist top songs without the seed", async () => {
+  const tracks = await api.similar({ id: "900" });
+  assert.deepEqual(
+    tracks.map((t) => t.id),
+    ["2000", "2001", "2002"],
+  );
+  assert.deepEqual(await api.similar({ id: "555" }), []);
 });

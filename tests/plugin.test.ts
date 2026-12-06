@@ -43,6 +43,7 @@ test("exports what the app calls for playback: remote, and nothing else", async 
     "setSetting",
     "signIn",
     "signOut",
+    "similar",
     "stationNext",
     "stations",
     "suggest",

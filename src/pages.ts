@@ -10,7 +10,7 @@ import { edited, inLibrary, playlistCatalogID, playlistFreshness } from "./libra
 import { artistOfParts, songsOf, toAlbum, toArtist, toPlaylist } from "./models.ts";
 import { prefetch, warm } from "./prefetch.ts";
 import type { Resource } from "./types/apple.ts";
-import type { AlbumPage, ArtistPage, Playlist } from "./types/music.ts";
+import type { AlbumPage, ArtistPage, Playlist, Track } from "./types/music.ts";
 import { codeOf, fail, t } from "./util.ts";
 
 // MusicKit's container types, which plays from these pages are reported with (activity.ts).
@@ -78,6 +78,18 @@ export async function artist({ id }: { id: string }): Promise<ArtistPage> {
   const top = songsOf(views["top-songs"]?.data);
   prefetch(top);
   return { artist: toArtist(item), tracks: top, albums };
+}
+
+/** 同歌手热门：Apple 没有单曲相似接口，这里给种子歌歌手的 top songs。 */
+export async function similar({ id }: { id: string }): Promise<Track[]> {
+  warm();
+  // 先从歌曲关系里取第一歌手，再取该歌手的 top songs；取不到就当作没有。
+  const artist = (await catalog(`/songs/${id}/artists`, { limit: 1 }))?.data?.[0];
+  if (!artist) return [];
+  const item = first(await catalog(`/artists/${artist.id}`, { views: "top-songs" }));
+  const top = songsOf(item?.views?.["top-songs"]?.data).filter((track) => track.id !== id);
+  prefetch(top);
+  return top;
 }
 
 /** One of the listener's playlists, kept until it changes. */

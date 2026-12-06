@@ -1,7 +1,7 @@
 {
   "id": "apple-music",
   "name": "Apple Music",
-  "version": "0.4.6",
+  "version": "0.4.7",
   "minAppVersion": "0.1.23",
   "main": "index.js",
   "playback": "remote",
@@ -14,7 +14,10 @@
       "*.itunes.apple.com",
       "*.mzstatic.com"
     ],
-    "process": ["bin/amhelper", "bin/amhelper.exe"]
+    "process": [
+      "bin/amhelper",
+      "bin/amhelper.exe"
+    ]
   },
   "settings": [
     {
@@ -196,8 +199,12 @@
   ],
   "requestHeaders": [
     {
-      "hosts": ["*.mzstatic.com"],
-      "kinds": ["image"],
+      "hosts": [
+        "*.mzstatic.com"
+      ],
+      "kinds": [
+        "image"
+      ],
       "headers": {
         "user-agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15",
         "referer": "https://music.apple.com/"
