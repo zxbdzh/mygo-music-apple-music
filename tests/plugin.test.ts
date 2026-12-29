@@ -24,6 +24,7 @@ test("exports what the app calls for playback: remote, and nothing else", async 
     "lyrics",
     "movePlaylistTrack",
     "playlist",
+    "playlistOrder",
     "playlists",
     "recent",
     "remoteDevices",

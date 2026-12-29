@@ -249,7 +249,7 @@ test("the two pull requests say which they are, name each other, and a feature m
 });
 
 test("the workflow's breakers: each phase's own, and a step timeout past all three", () => {
-  const workflow = file(".github/workflows/upstream.yml");
+  const workflow = file(".github/workflows/upstream.yml").replaceAll("\r\n", "\n");
   const flag = (name: string) => Number(workflow.match(new RegExp(`--${name} (\\d+)`))?.[1]);
   const phases = {
     check: { minutes: flag("minutes"), dollars: flag("dollars") },

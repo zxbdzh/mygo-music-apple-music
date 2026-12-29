@@ -33,6 +33,7 @@ export interface Playlist {
   description?: string;
   owner?: string;
   trackCount?: number;
+  orderRevision?: string;
   mine?: boolean;
   saved?: boolean;
   tracks?: Track[];

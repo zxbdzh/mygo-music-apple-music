@@ -114,6 +114,7 @@ export function toPlaylist(item: Resource): Playlist {
     description: a.description?.standard || a.description?.short || a.editorialNotes?.short || "",
     owner: a.curatorName ?? "",
     trackCount: a.trackCount || undefined,
+    ...(library && a.lastModifiedDate ? { orderRevision: a.lastModifiedDate } : {}),
     mine: library && !!a.canEdit,
     saved: library && !a.canEdit,
   };

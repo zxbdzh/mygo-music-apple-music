@@ -112,6 +112,7 @@ export const lyrics = asked((p: { id: string }) => {
 export const album = asked(pg.album);
 export const artist = asked(pg.artist);
 export const playlist = asked(pg.playlist);
+export const playlistOrder = asked(lib.playlistOrder);
 export const search = asked(se.search);
 export const similar = asked(pg.similar);
 export const suggest = asked(se.suggest);

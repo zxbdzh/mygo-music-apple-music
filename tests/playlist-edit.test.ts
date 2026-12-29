@@ -85,6 +85,96 @@ const { playlist } = await import("../src/pages.ts");
 const take = () => asked.splice(0);
 const ids = async () => (await playlist({ id: "p.mine" })).tracks!.map((x) => x.id);
 
+test("heart batches survive ordinary edits, but not a like or an account switch", async (t) => {
+  let reads = 0;
+  const originalFetch = globalThis.fetch;
+  t.mock.method(globalThis, "fetch", async (input: string, init?: RequestInit) => {
+    if (new URL(String(input)).pathname === "/v1/me/ratings/songs") {
+      reads++;
+      return json({ data: reads === 2 ? [{ id: "100", attributes: { value: 1 } }] : [] });
+    }
+    return originalFetch(input, init);
+  });
+  const ask = () => lib.isLiked({ ids: ["100", "200"] });
+  await Promise.all([ask(), lib.isLiked({ ids: ["200", "100"] })]);
+  await lib.addToPlaylist({ id: "p.mine", trackIds: ["100"] });
+  assert.equal((await ask())["100"], false);
+  assert.equal(reads, 1);
+  await lib.like({ id: "100", on: true });
+  assert.equal((await ask())["100"], true);
+  lib.forgetLibrary();
+  assert.equal((await ask())["100"], false);
+  assert.equal(reads, 3);
+  take();
+});
+test("playlist order shares reads, keeps uploads and refuses partial snapshots", async (t) => {
+  let reads = 0;
+  const originalFetch = globalThis.fetch;
+  t.mock.method(globalThis, "fetch", async (input: string, init?: RequestInit) => {
+    if (String(input).includes("/p.mine/tracks")) {
+      reads++;
+      return json({ data: original, meta: { total: reads === 1 ? 4 : 5 } });
+    }
+    return originalFetch(input, init);
+  });
+  assert.equal((await lib.playlists())[0].orderRevision, "2026-01-01");
+  const ask = () => lib.playlistOrder({ id: "p.mine", known: ["100"] });
+  const [result] = await Promise.all([ask(), ask()]);
+  assert.equal(reads, 1);
+  assert.deepEqual(result.ids, ["100", "200", "i.up"]);
+  assert.deepEqual(result.tracks.map((t) => t.id), ["200", "i.up"]);
+  await assert.rejects(ask());
+  assert.equal(reads, 2);
+});
+
+test("a refused heart write cannot retry after switching accounts", async (t) => {
+  let sent = 0;
+  t.mock.method(globalThis, "fetch", async () => {
+    sent++;
+    lib.forgetLibrary();
+    return new Response(null, { status: 401 });
+  });
+  await assert.rejects(lib.like({ id: "100", on: false }), { code: "signIn" });
+  assert.equal(sent, 1);
+});
+
+test("short playlist pages follow the returned offsets rather than guessing from the first page", async (t) => {
+  const offsets: number[] = [];
+  const path = "/v1/me/library/playlists/p.mine/tracks";
+  t.mock.method(globalThis, "fetch", async (input: string) => {
+    const start = Number(new URL(String(input)).searchParams.get("offset"));
+    offsets.push(start);
+    const end = start === 0 ? 2 : start === 2 ? 3 : start === 3 ? 6 : 8;
+    const data = Array.from({ length: end - start }, (_, i) => song("i." + (start + i), String(start + i + 1)));
+    return json({ data, next: end < 8 ? path + "?offset=" + end : undefined, meta: { total: 8 } });
+  });
+  const order = await lib.playlistOrder({ id: "p.mine" });
+  assert.deepEqual(order.ids, ["1", "2", "3", "4", "5", "6", "7", "8"]);
+  assert.deepEqual(offsets, [0, 2, 3, 6]);
+});
+test("an edit finishing after an account switch cannot supply the next account's order", async (t) => {
+  const originalFetch = globalThis.fetch;
+  t.mock.method(globalThis, "fetch", async (input: string, init?: RequestInit) => {
+    if (init?.method === "PUT") {
+      lib.forgetLibrary();
+      return new Response(null, { status: 204 });
+    }
+    return originalFetch(input, init);
+  });
+  await assert.rejects(lib.movePlaylistTrack({ id: "p.mine", from: 2, to: 0 }), { code: "signIn" });
+  assert.deepEqual((await lib.playlistOrder({ id: "p.mine" })).ids, ["100", "200", "i.up"]);
+});
+
+test("truncated order cannot be edited or stored as a complete receipt", async (t) => {
+  const originalFetch = globalThis.fetch;
+  t.mock.method(globalThis, "fetch", async (input: string, init?: RequestInit) => {
+    if (!init?.method || init.method === "GET") return json({ data: original, meta: { total: 5100 } });
+    return originalFetch(input, init);
+  });
+  await assert.rejects(lib.removeFromPlaylist({ id: "p.mine", trackIds: ["100"] }));
+  assert.deepEqual(take(), []);
+  assert.equal(lib.edited("p.mine"), undefined);
+});
 test("moving a song puts the whole new order, music videos where they were, and it reads back so", async () => {
   assert.deepEqual(await ids(), ["100", "200", "i.up"]);
   await lib.movePlaylistTrack({ id: "p.mine", from: 2, to: 0 });
@@ -97,6 +187,9 @@ test("moving a song puts the whole new order, music videos where they were, and 
   );
   // Apple still answers with the old order: the new one is what shows.
   assert.deepEqual(await ids(), ["i.up", "100", "200"]);
+  const result = await lib.playlistOrder({ id: "p.mine", known: ["100", "200"] });
+  assert.deepEqual(result.ids, ["i.up", "100", "200"]);
+  assert.deepEqual(result.tracks.map((t) => t.id), ["i.up"]);
   // A move out of range is of a playlist changed elsewhere, and changes nothing.
   await assert.rejects(
     () => lib.movePlaylistTrack({ id: "p.mine", from: 5, to: 0 }),

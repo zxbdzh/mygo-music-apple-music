@@ -26,6 +26,11 @@ export function query(params: Params): string {
   return parts.length ? `?${parts.join("&")}` : "";
 }
 
+// 账号切换既要丢弃旧回执，也要阻止排队中的请求借用下一位用户的身份发送。
+export let libraryEpoch = 0;
+export function advanceLibraryEpoch(): void {
+  libraryEpoch++;
+}
 const signInAgain = () =>
   inUse()
     ? fail("setup", t("Apple Music didn't accept the token of the wrapper's account. Log it in to the wrapper again."))
@@ -36,10 +41,12 @@ export async function request<T = Body>(
   url: string,
   { method = "GET", body, user = true, userHeader = "media-user-token" }: RequestOptions = {},
 ): Promise<T | null> {
+  const epoch = libraryEpoch;
   if (user) renewIfDue();
   let renewed = false;
   let freshDev = false;
   for (let attempt = 0; ; attempt++) {
+    if (user && epoch !== libraryEpoch) throw fail("signIn");
     const headers: Record<string, string> = {
       Authorization: `Bearer ${await developerToken(freshDev)}`,
       Origin: WEB,
@@ -47,10 +54,12 @@ export async function request<T = Body>(
       "User-Agent": UA,
       Accept: "application/json",
     };
+    if (user && epoch !== libraryEpoch) throw fail("signIn");
     const mine = user ? userToken() : "";
     if (mine) headers[userHeader] = mine;
     if (body !== undefined) headers["Content-Type"] = "application/json";
     const res = await fetch(url, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
+    if (user && epoch !== libraryEpoch) throw fail("signIn");
     // A 401 can be a developer token that has run out: try once with a new one.
     if (res.status === 401 && attempt === 0) {
       freshDev = true;
@@ -140,29 +149,43 @@ export async function allPages(
   max = 1000,
   pause?: () => Promise<void>,
   urgent: () => boolean = () => true,
+  requireComplete = false,
 ): Promise<Resource[]> {
   if (path.startsWith("/v1/me")) needAccount();
   const out: Resource[] = [];
   let total: number | undefined;
   let size = 0;
+  const epoch = libraryEpoch;
+  const visited = new Set<string>();
   let next: string | undefined = path + query(params);
   while (next && out.length < max) {
     if (out.length && pause) await pause();
     const pages: string[] = [continued(next, params)];
+    // 替换完整曲序或执行编辑时，只跟随真实下一页，避免短页造成跳项或重复。
+    if (requireComplete) {
+      if (epoch !== libraryEpoch) throw fail("signIn");
+      if (visited.has(pages[0]) || new URL(pages[0], AMP).pathname !== path) throw fail("unavailable");
+      visited.add(pages[0]);
+    }
     const url = new URL(pages[0], AMP);
     const offset = Number(url.searchParams.get("offset"));
-    if (urgent() && total !== undefined && size > 0 && offset > 0) {
+    if (!requireComplete && urgent() && total !== undefined && size > 0 && offset > 0) {
       for (let i = 1; i < PAGES_AT_ONCE && offset + i * size < Math.min(total, max); i++) {
         url.searchParams.set("offset", String(offset + i * size));
         pages.push(url.pathname + url.search);
       }
     }
     const bodies: (Body | null)[] = await Promise.all(pages.map((page) => request(AMP + page)));
+    if (requireComplete && bodies.some((page) => !Array.isArray(page?.data) || (!page.data.length && page.next))) {
+      throw fail("unavailable");
+    }
     for (const body of bodies) out.push(...(body?.data ?? []));
     total ??= bodies[0]?.meta?.total;
     size ||= bodies[0]?.data?.length ?? 0;
     next = bodies[bodies.length - 1]?.next;
   }
+  // 上限只适用于预览；不能用截断或少页的曲序替换宿主的完整快照。
+  if (requireComplete && (next || (total !== undefined && total !== out.length))) throw fail("unavailable");
   return out;
 }
 
