@@ -302,7 +302,15 @@ export function asEdited(pl: Playlist): Playlist | null {
 const changedElsewhere = () => fail("unsupported", t("The playlist changed elsewhere. Try again in a moment."));
 
 // 同一轮只读一次云端顺序。刚完成编辑时沿用现有的本机回执，避免服务器延迟覆盖修改。
-export async function playlistOrder({ id, known = [], liked = false }: { id: string; known?: string[]; liked?: boolean }) {
+export async function playlistOrder({
+  id,
+  known = [],
+  liked = false,
+}: {
+  id: string;
+  known?: string[];
+  liked?: boolean;
+}) {
   if (liked || !/^p\.[\w-]+$/.test(id) || !Array.isArray(known)) throw fail("unsupported");
   const epoch = libraryEpoch;
   const version = changed.get(id);
@@ -382,7 +390,8 @@ export async function removeFromPlaylist({ id, trackIds }: { id: string; trackId
       done.push(song);
     }
   } finally {
-    if (done.length && epoch === libraryEpoch) noteEdit(id, (e) => (e.tracks = tracks.filter((x) => !done.includes(x.id))));
+    if (done.length && epoch === libraryEpoch)
+      noteEdit(id, (e) => (e.tracks = tracks.filter((x) => !done.includes(x.id))));
   }
 }
 

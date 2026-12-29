@@ -137,8 +137,14 @@ const apple: [RegExp, (u: URL) => unknown][] = [
     /^\/v1\/catalog\/us\/songs$/,
     (u) => ({ data: (u.searchParams.get("ids") ?? "").split(",").filter(Boolean).map(song) }),
   ],
-  [/^\/v1\/catalog\/us\/songs\/(\d+)\/artists$/, (u) => ({ data: u.pathname.includes("/555/") ? [] : [{ id: "600", type: "artists" }] })],
-  [/^\/v1\/catalog\/us\/artists\/600$/, () => ({ data: [{ id: "600", type: "artists", views: { "top-songs": { data: songs(2000, 3) } } }] })],
+  [
+    /^\/v1\/catalog\/us\/songs\/(\d+)\/artists$/,
+    (u) => ({ data: u.pathname.includes("/555/") ? [] : [{ id: "600", type: "artists" }] }),
+  ],
+  [
+    /^\/v1\/catalog\/us\/artists\/600$/,
+    () => ({ data: [{ id: "600", type: "artists", views: { "top-songs": { data: songs(2000, 3) } } }] }),
+  ],
   [/^\/v1\/catalog\/us\/songs\/(\d+)$/, (u) => ({ data: [song(u.pathname.split("/").pop()!)] })],
   [/^\/v1\/me\/ratings\/songs$/, () => ({ data: [] })],
 ];

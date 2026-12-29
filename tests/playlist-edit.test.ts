@@ -122,7 +122,10 @@ test("playlist order shares reads, keeps uploads and refuses partial snapshots",
   const [result] = await Promise.all([ask(), ask()]);
   assert.equal(reads, 1);
   assert.deepEqual(result.ids, ["100", "200", "i.up"]);
-  assert.deepEqual(result.tracks.map((t) => t.id), ["200", "i.up"]);
+  assert.deepEqual(
+    result.tracks.map((t) => t.id),
+    ["200", "i.up"],
+  );
   await assert.rejects(ask());
   assert.equal(reads, 2);
 });
@@ -189,7 +192,10 @@ test("moving a song puts the whole new order, music videos where they were, and 
   assert.deepEqual(await ids(), ["i.up", "100", "200"]);
   const result = await lib.playlistOrder({ id: "p.mine", known: ["100", "200"] });
   assert.deepEqual(result.ids, ["i.up", "100", "200"]);
-  assert.deepEqual(result.tracks.map((t) => t.id), ["i.up"]);
+  assert.deepEqual(
+    result.tracks.map((t) => t.id),
+    ["i.up"],
+  );
   // A move out of range is of a playlist changed elsewhere, and changes nothing.
   await assert.rejects(
     () => lib.movePlaylistTrack({ id: "p.mine", from: 5, to: 0 }),
